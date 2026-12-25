@@ -1,5 +1,35 @@
 // Interactive UI logic for REDDOT Website
 document.addEventListener("DOMContentLoaded", () => {
+  // 0. Bulletproof Entry Gate fallback (works even before/without 3D module)
+  const entryGate = document.getElementById("entryGate");
+  const entrySkipBtn = document.getElementById("entrySkipBtn");
+  const entryPrompt = document.getElementById("entryPrompt");
+  const entryStage = document.getElementById("entryKeycapStage");
+  window._reddotDismissGate = () => {
+    if (!entryGate || entryGate.classList.contains("is-leaving")) return;
+    if (entryPrompt) entryPrompt.textContent = "INITIALIZING REDDOT // ACCESS GRANTED";
+    entryGate.classList.add("is-leaving");
+    document.body.classList.remove("gate-locked");
+    setTimeout(() => entryGate.classList.add("is-hidden"), 460);
+  };
+  if (entrySkipBtn) {
+    entrySkipBtn.addEventListener("click", () => {
+      window._reddotDismissGate();
+    });
+  }
+  if (entryStage) {
+    entryStage.addEventListener("click", () => {
+      if (!entryStage._stageActive) window._reddotDismissGate();
+    });
+  }
+  window.addEventListener("keydown", (e) => {
+    if (!entryGate || entryGate.classList.contains("is-hidden")) return;
+    if ((e.key === "Enter" || e.key === " ") && (!entryStage || !entryStage._stageActive)) {
+      e.preventDefault();
+      window._reddotDismissGate();
+    }
+  });
+
   // 1. Mobile & Tablet Navigation Toggle
   const menuBtn = document.getElementById("mobileMenuBtn");
   const nav = document.querySelector(".main-nav");
