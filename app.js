@@ -194,11 +194,17 @@ document.addEventListener("DOMContentLoaded", () => {
     let phase = 0;
     let waveVisible = false;
     let waveRaf = 0;
-    function drawWave() {
+    let lastWaveAt = 0;
+    const isLowSpec = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
+      (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    function drawWave(now) {
       if (!waveVisible || document.hidden) {
         waveRaf = 0;
         return;
       }
+      waveRaf = requestAnimationFrame(drawWave);
+      if (isLowSpec && now && (now - lastWaveAt) < 42) return;
+      lastWaveAt = now || performance.now();
       const w = waveCanvas.width;
       const h = waveCanvas.height;
       ctx.clearRect(0, 0, w, h);
@@ -223,7 +229,6 @@ document.addEventListener("DOMContentLoaded", () => {
         ctx.fillRect(x, h / 2 - amp, 2, amp * 2);
       }
       phase += 0.05;
-      waveRaf = requestAnimationFrame(drawWave);
     }
     const wIo = new IntersectionObserver((entries) => {
       waveVisible = entries[0].isIntersecting;

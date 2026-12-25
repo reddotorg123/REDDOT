@@ -2,16 +2,22 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
+const IS_LOW_SPEC = (
+  (typeof navigator !== "undefined" && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
+  (typeof navigator !== "undefined" && navigator.deviceMemory && navigator.deviceMemory <= 4) ||
+  (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
+);
+
 function makeCanvasTexture(drawFn, w = 512, h = 512) {
-  const scale = 2;
+  const scale = IS_LOW_SPEC ? 1 : 2;
   const c = document.createElement("canvas");
   c.width = w * scale;
   c.height = h * scale;
   const ctx = c.getContext("2d");
-  ctx.scale(scale, scale);
+  if (scale !== 1) ctx.scale(scale, scale);
   drawFn(ctx, w, h);
   const tex = new THREE.CanvasTexture(c);
-  tex.anisotropy = 8;
+  tex.anisotropy = IS_LOW_SPEC ? 2 : 8;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -1803,7 +1809,8 @@ function playMechanicalSwitchSound() {
   upOsc.stop(upTime + 0.03);
 }
 
-const MAX_ACTIVE_CONTEXTS = 6;
+const MAX_ACTIVE_CONTEXTS = IS_LOW_SPEC ? 3 : 6;
+const MAX_DPR = IS_LOW_SPEC ? 1.35 : 2.25;
 const activeStages = [];
 
 function evictOldestHiddenStage() {
@@ -1854,9 +1861,13 @@ function initStage(el) {
     camera.position.set(3.8, 2.7, 4.4);
   }
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+  const renderer = new THREE.WebGLRenderer({
+    antialias: !IS_LOW_SPEC,
+    alpha: true,
+    powerPreference: IS_LOW_SPEC ? "default" : "high-performance"
+  });
   renderer.setSize(w, h);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
   el.appendChild(renderer.domElement);
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0xe4e4e7, 1.65);
@@ -1903,7 +1914,7 @@ function initStage(el) {
       const nh = el.clientHeight;
       if (!nw || !nh) return;
       updateCameraFit(nw, nh);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
       renderer.setSize(nw, nh);
       if (!rafId) renderer.render(scene, camera);
     });
@@ -2070,14 +2081,23 @@ function initStage(el) {
     }
   }
 
-  function animate() {
+  let lastFrameAt = 0;
+  let isInteracting = false;
+  controls.addEventListener("start", () => { isInteracting = true; });
+  controls.addEventListener("end", () => { isInteracting = false; });
+
+  function animate(now) {
     if (disposed || !isVisible || document.hidden || (reducedMotion && !isPressing)) {
       rafId = 0;
       return;
     }
     rafId = requestAnimationFrame(animate);
+    if (IS_LOW_SPEC && !isPressing && !isInteracting && now && (now - lastFrameAt) < 42) {
+      return;
+    }
+    lastFrameAt = now || performance.now();
     if (!reducedMotion) {
-      t += 0.015;
+      t += IS_LOW_SPEC ? 0.028 : 0.015;
       model.position.y = Math.sin(t) * 0.04;
       if (["hero-keycap", "entry-keycap", "shield", "pcb", "devices", "network", "lab", "server-shield", "iot-pcb", "platform"].includes(kind)) {
         model.rotation.y = Math.sin(t * 0.65) * 0.12;
@@ -2127,11 +2147,26 @@ function initStage(el) {
   });
 }
 
-// Initialize entry & hero keycaps immediately; lazy-init/pool below-the-fold models on scroll
-// so mobile/tablet browsers never hit the ~8 simultaneous WebGL context limit
+// Initialize entry-keycap immediately; defer hero-keycap & below-the-fold models
+// to idle/scroll so initial load is instant and low-spec devices stay smooth
 const stageElements = Array.from(document.querySelectorAll("[data-model]"));
-const eagerKinds = new Set(["entry-keycap", "hero-keycap"]);
-const deferredStages = [];
+const scheduleStageInit = (el) => {
+  if (el._stageActive) return;
+  const run = () => {
+    if (!el._stageActive) {
+      try {
+        initStage(el);
+      } catch (err) {
+        console.error("3D stage init failed:", el.dataset.model, err);
+      }
+    }
+  };
+  if ("requestIdleCallback" in window && el.dataset.model !== "entry-keycap") {
+    requestIdleCallback(run, { timeout: 600 });
+  } else {
+    run();
+  }
+};
 
 if ("IntersectionObserver" in window) {
   window._reddotLazyObserver = new IntersectionObserver((entries, observer) => {
@@ -2139,37 +2174,17 @@ if ("IntersectionObserver" in window) {
       if (!entry.isIntersecting) return;
       const el = entry.target;
       observer.unobserve(el);
-      if (!el._stageActive) {
-        try {
-          initStage(el);
-        } catch (err) {
-          console.error("3D stage init failed:", el.dataset.model, err);
-        }
-      }
+      scheduleStageInit(el);
     });
-  }, { rootMargin: "450px 0px", threshold: 0.01 });
+  }, { rootMargin: IS_LOW_SPEC ? "220px 0px" : "450px 0px", threshold: 0.01 });
 }
 
 stageElements.forEach((el) => {
-  if (eagerKinds.has(el.dataset.model)) {
-    try {
-      initStage(el);
-    } catch (err) {
-      console.error("3D stage init failed:", el.dataset.model, err);
-    }
+  if (el.dataset.model === "entry-keycap") {
+    scheduleStageInit(el);
+  } else if (window._reddotLazyObserver) {
+    window._reddotLazyObserver.observe(el);
   } else {
-    deferredStages.push(el);
+    scheduleStageInit(el);
   }
 });
-
-if (window._reddotLazyObserver) {
-  deferredStages.forEach((el) => window._reddotLazyObserver.observe(el));
-} else {
-  deferredStages.forEach((el) => {
-    try {
-      initStage(el);
-    } catch (err) {
-      console.error("3D stage init failed:", el.dataset.model, err);
-    }
-  });
-}
