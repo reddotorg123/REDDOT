@@ -1,13 +1,34 @@
 // Interactive UI logic for REDDOT Website
 document.addEventListener("DOMContentLoaded", () => {
-  // 1. Mobile Navigation Toggle
+  // 1. Mobile & Tablet Navigation Toggle
   const menuBtn = document.getElementById("mobileMenuBtn");
   const nav = document.querySelector(".main-nav");
   if (menuBtn && nav) {
-    menuBtn.addEventListener("click", () => nav.classList.toggle("open"));
-    nav.querySelectorAll("a").forEach((a) =>
-      a.addEventListener("click", () => nav.classList.remove("open"))
-    );
+    // Include CTA + Client Portal inside the mobile/tablet drawer
+    const mobileActions = document.createElement("div");
+    mobileActions.className = "mobile-nav-actions";
+    mobileActions.innerHTML =
+      '<a href="#contact" class="btn btn-dark">Consult Our Team &rarr;</a>' +
+      '<button type="button" class="btn btn-outline" id="mobilePortalBtn">Client Portal</button>';
+    nav.appendChild(mobileActions);
+
+    const closeMenu = () => {
+      nav.classList.remove("open");
+      menuBtn.setAttribute("aria-expanded", "false");
+    };
+    menuBtn.setAttribute("aria-expanded", "false");
+    menuBtn.addEventListener("click", () => {
+      const isOpen = nav.classList.toggle("open");
+      menuBtn.setAttribute("aria-expanded", String(isOpen));
+    });
+    nav.querySelectorAll("a").forEach((a) => a.addEventListener("click", closeMenu));
+    const mobilePortalBtn = document.getElementById("mobilePortalBtn");
+    if (mobilePortalBtn) {
+      mobilePortalBtn.addEventListener("click", () => {
+        closeMenu();
+        openModal("portal");
+      });
+    }
   }
 
   // 2. Case Study Filter Tabs
