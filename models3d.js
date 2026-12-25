@@ -1893,7 +1893,7 @@ function initStage(el) {
     let entered = false;
 
     const triggerKeyPress = () => {
-      playMechanicalSwitchSound();
+      try { playMechanicalSwitchSound(); } catch (_) {}
       isPressing = true;
       pressProgress = 1;
       if (!rafId && !reducedMotion) animate();
@@ -1917,6 +1917,16 @@ function initStage(el) {
       }
     };
 
+    let lastTapAt = 0;
+    const handleTap = (moved, elapsed) => {
+      const nowMs = performance.now();
+      if (nowMs - lastTapAt < 250) return;
+      if (moved < 18 && elapsed < 500) {
+        lastTapAt = nowMs;
+        triggerKeyPress();
+      }
+    };
+
     renderer.domElement.addEventListener("pointerdown", (e) => {
       downX = e.clientX;
       downY = e.clientY;
@@ -1925,8 +1935,20 @@ function initStage(el) {
     renderer.domElement.addEventListener("pointerup", (e) => {
       const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
       const elapsed = performance.now() - downTime;
-      if (moved < 6 && elapsed < 350) {
-        triggerKeyPress();
+      handleTap(moved, elapsed);
+    }, { passive: true });
+    renderer.domElement.addEventListener("touchstart", (e) => {
+      if (e.touches && e.touches[0]) {
+        downX = e.touches[0].clientX;
+        downY = e.touches[0].clientY;
+        downTime = performance.now();
+      }
+    }, { passive: true });
+    renderer.domElement.addEventListener("touchend", (e) => {
+      if (e.changedTouches && e.changedTouches[0]) {
+        const moved = Math.hypot(e.changedTouches[0].clientX - downX, e.changedTouches[0].clientY - downY);
+        const elapsed = performance.now() - downTime;
+        handleTap(moved, elapsed);
       }
     }, { passive: true });
 
@@ -1987,11 +2009,45 @@ function initStage(el) {
   });
 }
 
-// Initialize all 3D stages immediately (animation loop remains visibility-gated)
-document.querySelectorAll("[data-model]").forEach((el) => {
-  try {
-    initStage(el);
-  } catch (err) {
-    console.error("3D stage init failed:", el.dataset.model, err);
+// Initialize entry & hero keycaps immediately; lazy-init below-the-fold models on scroll
+// so mobile/tablet browsers never hit the ~8 simultaneous WebGL context limit
+const stageElements = Array.from(document.querySelectorAll("[data-model]"));
+const eagerKinds = new Set(["entry-keycap", "hero-keycap"]);
+const deferredStages = [];
+
+stageElements.forEach((el) => {
+  if (eagerKinds.has(el.dataset.model)) {
+    try {
+      initStage(el);
+    } catch (err) {
+      console.error("3D stage init failed:", el.dataset.model, err);
+    }
+  } else {
+    deferredStages.push(el);
   }
 });
+
+if ("IntersectionObserver" in window) {
+  const lazyStageObserver = new IntersectionObserver((entries, observer) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      const el = entry.target;
+      observer.unobserve(el);
+      try {
+        initStage(el);
+      } catch (err) {
+        console.error("3D stage init failed:", el.dataset.model, err);
+      }
+    });
+  }, { rootMargin: "450px 0px", threshold: 0.01 });
+
+  deferredStages.forEach((el) => lazyStageObserver.observe(el));
+} else {
+  deferredStages.forEach((el) => {
+    try {
+      initStage(el);
+    } catch (err) {
+      console.error("3D stage init failed:", el.dataset.model, err);
+    }
+  });
+}
