@@ -14,9 +14,15 @@
       ]
     },
     {
-      "source": "/(styles\\.css|app\\.js|models3d\\.js)",
+      "source": "/(styles\\.css|app\\.js|models3d\\.js|app-icon\\.png)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/(reddot-icon\\.svg|favicon\\.svg|manifest\\.webmanifest)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
       ]
     },
     {

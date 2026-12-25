@@ -22,34 +22,38 @@ function makeCanvasTexture(drawFn, w = 512, h = 512) {
   return tex;
 }
 
+const SHARED_MATERIALS = {
+  whiteBody: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.03 }),
+  lightGray: new THREE.MeshStandardMaterial({ color: 0xf0f1f4, roughness: 0.30, metalness: 0.08 }),
+  silverMetal: new THREE.MeshStandardMaterial({ color: 0xdcdddf, roughness: 0.26, metalness: 0.35 }),
+  darkInk: new THREE.MeshStandardMaterial({ color: 0x1d1e22, roughness: 0.32, metalness: 0.15 }),
+  outline: new THREE.MeshBasicMaterial({ color: 0x141416, side: THREE.BackSide })
+};
+
 function createMaterials() {
-  return {
-    whiteBody: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.03 }),
-    lightGray: new THREE.MeshStandardMaterial({ color: 0xf0f1f4, roughness: 0.30, metalness: 0.08 }),
-    silverMetal: new THREE.MeshStandardMaterial({ color: 0xdcdddf, roughness: 0.26, metalness: 0.35 }),
-    darkInk: new THREE.MeshStandardMaterial({ color: 0x1d1e22, roughness: 0.32, metalness: 0.15 }),
-    outline: new THREE.MeshBasicMaterial({ color: 0x141416, side: THREE.BackSide })
-  };
+  return SHARED_MATERIALS;
+}
+
+const EDGE_MAT_CACHE = new Map();
+function getEdgeMaterial(opacity) {
+  let mat = EDGE_MAT_CACHE.get(opacity);
+  if (!mat) {
+    mat = new THREE.LineBasicMaterial({ color: 0x141416, transparent: true, opacity });
+    EDGE_MAT_CACHE.set(opacity, mat);
+  }
+  return mat;
 }
 
 // Inverted-hull dark ink contour outline (gives the exact technical 3D look from the design)
 function addOutline(mesh, scale = 1.032) {
-  const out = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({
-    color: 0x141416,
-    side: THREE.BackSide
-  }));
+  const out = new THREE.Mesh(mesh.geometry, SHARED_MATERIALS.outline);
   out.scale.setScalar(scale);
   mesh.add(out);
 }
 
 function addCleanEdges(mesh, threshold = 32, opacity = 0.4) {
   const edges = new THREE.EdgesGeometry(mesh.geometry, threshold);
-  mesh.add(
-    new THREE.LineSegments(
-      edges,
-      new THREE.LineBasicMaterial({ color: 0x141416, transparent: true, opacity })
-    )
-  );
+  mesh.add(new THREE.LineSegments(edges, getEdgeMaterial(opacity)));
 }
 
 function createTaperedKeycapGeo(botW = 2.10, topW = 1.56, height = 1.60, cornerR = 0.30) {
