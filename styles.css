@@ -13,6 +13,17 @@ html {
   scroll-behavior: smooth;
   overflow-x: hidden;
 }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+main > section:not(.hero-section) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+}
+.canvas-stage,
+[data-model] {
+  contain: layout style paint;
+}
 body {
   margin: 0;
   font-family: var(--sans);

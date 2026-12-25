@@ -1797,24 +1797,36 @@ function initStage(el) {
   controls.autoRotate = !["hero-keycap", "shield", "pcb", "devices", "network", "lab", "server-shield", "iot-pcb", "platform"].includes(kind);
   controls.autoRotateSpeed = 1.1;
 
+  let resizeRaf = 0;
   function onResize() {
-    const nw = el.clientWidth;
-    const nh = el.clientHeight;
-    if (!nw || !nh) return;
-    camera.aspect = nw / nh;
-    camera.updateProjectionMatrix();
-    renderer.setSize(nw, nh);
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      const nw = el.clientWidth;
+      const nh = el.clientHeight;
+      if (!nw || !nh) return;
+      camera.aspect = nw / nh;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.setSize(nw, nh);
+      if (!rafId) renderer.render(scene, camera);
+    });
   }
-  window.addEventListener("resize", onResize);
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(onResize).observe(el);
+  } else {
+    window.addEventListener("resize", onResize, { passive: true });
+  }
 
   // Render an initial frame immediately, then only animate while visible in viewport
   renderer.render(scene, camera);
+  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let t = 0;
   let isVisible = false;
   let rafId = 0;
 
   function animate() {
-    if (!isVisible || document.hidden) {
+    if (!isVisible || document.hidden || reducedMotion) {
       rafId = 0;
       return;
     }
@@ -1830,19 +1842,38 @@ function initStage(el) {
 
   const io = new IntersectionObserver((entries) => {
     isVisible = entries[0].isIntersecting;
-    if (isVisible && !rafId) animate();
+    if (isVisible && !rafId && !reducedMotion) animate();
   }, { threshold: 0.05 });
   io.observe(el);
 
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && isVisible && !rafId) animate();
+    if (!document.hidden && isVisible && !rafId && !reducedMotion) animate();
   });
 }
 
-document.querySelectorAll("[data-model]").forEach((el) => {
-  try {
-    initStage(el);
-  } catch (err) {
-    console.error("3D stage init failed:", el.dataset.model, err);
-  }
-});
+// Lazy-initialize 3D WebGL stages only as they approach the viewport
+const stageElements = document.querySelectorAll("[data-model]");
+if ("IntersectionObserver" in window) {
+  const lazyStageObserver = new IntersectionObserver((entries, observer) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      const el = entry.target;
+      observer.unobserve(el);
+      try {
+        initStage(el);
+      } catch (err) {
+        console.error("3D stage init failed:", el.dataset.model, err);
+      }
+    });
+  }, { rootMargin: "350px 0px", threshold: 0.01 });
+
+  stageElements.forEach((el) => lazyStageObserver.observe(el));
+} else {
+  stageElements.forEach((el) => {
+    try {
+      initStage(el);
+    } catch (err) {
+      console.error("3D stage init failed:", el.dataset.model, err);
+    }
+  });
+}

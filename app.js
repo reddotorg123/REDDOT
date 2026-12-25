@@ -209,6 +209,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (waveVisible && !waveRaf) drawWave();
     }, { threshold: 0.05 });
     wIo.observe(waveCanvas);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && waveVisible && !waveRaf) drawWave();
+    });
   }
 
   const consoleLine = document.getElementById("liveConsoleLine");
@@ -221,6 +224,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ];
     let idx = 0;
     setInterval(() => {
+      if (document.hidden) return;
       idx = (idx + 1) % msgs.length;
       consoleLine.textContent = msgs[idx];
     }, 3500);
