@@ -752,3 +752,80 @@ div[id] {
   .bento-grid, .process-grid, .services-2x2, .stats-2x2 { grid-template-columns: 1fr; }
   .bento-hero-card, .bento-shield-card { grid-column: span 1; }
 }
+
+/* Interactive 3D Keycap Entry Gate */
+body.gate-locked {
+  overflow: hidden;
+}
+.entry-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background:
+    linear-gradient(to right, rgba(212, 212, 212, 0.28) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(to bottom, rgba(212, 212, 212, 0.28) 1px, transparent 1px) 0 0 / 48px 48px,
+    #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px 32px;
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.entry-gate.is-leaving {
+  opacity: 0;
+  transform: scale(1.02);
+  pointer-events: none;
+}
+.entry-gate.is-hidden {
+  display: none;
+}
+.entry-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.entry-skip {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.entry-skip:hover {
+  background: var(--ink);
+  color: #ffffff;
+}
+.entry-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.entry-stage {
+  width: min(440px, 86vw);
+  height: min(360px, 52vh);
+  cursor: pointer;
+  position: relative;
+}
+.entry-stage canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+.entry-prompt {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  text-align: center;
+  animation: entryPulse 1.8s ease-in-out infinite;
+}
+@keyframes entryPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}

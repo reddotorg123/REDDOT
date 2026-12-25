@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=12">
+  <link rel="stylesheet" href="styles.css?v=13">
   <script type="importmap">
     {
       "imports": {
@@ -28,7 +28,19 @@
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js">
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js">
 </head>
-<body>
+<body class="gate-locked">
+  <!-- Interactive 3D Keycap Entry Gate -->
+  <div class="entry-gate" id="entryGate" role="dialog" aria-modal="true" aria-label="Enter REDDOT">
+    <div class="entry-top">
+      <span class="mono entry-status">[ REDDOT // SYSTEM STANDBY ]</span>
+      <button type="button" class="entry-skip mono" id="entrySkipBtn">[ Skip &rarr; ]</button>
+    </div>
+    <div class="entry-center">
+      <div class="entry-stage" id="entryKeycapStage" data-model="entry-keycap" aria-label="Tap keycap to enter REDDOT"></div>
+      <p class="entry-prompt mono" id="entryPrompt">TAP KEYCAP OR PRESS [ ENTER ] TO INITIALIZE</p>
+    </div>
+  </div>
+
   <!-- Top Navigation -->
   <header class="site-header">
     <div class="container header-inner">
@@ -621,7 +633,7 @@
     </div>
   </div>
 
-  <script type="module" src="models3d.js?v=34"></script>
+  <script type="module" src="models3d.js?v=35"></script>
   <script src="app.js?v=5"></script>
 </body>
 </html>

@@ -1735,6 +1735,7 @@ function buildPlatformModel() {
 
 const BUILDERS = {
   "hero-keycap": buildHeroKeycap,
+  "entry-keycap": buildHeroKeycap,
   shield: buildShieldModel,
   pcb: buildPCBModel,
   devices: buildDevicesModel,
@@ -1809,9 +1810,9 @@ function initStage(el) {
   const h = el.clientHeight || 240;
 
   const scene = new THREE.Scene();
-  const fov = (kind === "hero-keycap" || kind === "shield" || kind === "pcb" || kind === "network" || kind === "lab" || kind === "server-shield" || kind === "iot-pcb" || kind === "platform") ? 24 : 30;
+  const fov = (kind === "hero-keycap" || kind === "entry-keycap" || kind === "shield" || kind === "pcb" || kind === "network" || kind === "lab" || kind === "server-shield" || kind === "iot-pcb" || kind === "platform") ? 24 : 30;
   const camera = new THREE.PerspectiveCamera(fov, w / h, 0.1, 100);
-  if (kind === "hero-keycap") {
+  if (kind === "hero-keycap" || kind === "entry-keycap") {
     camera.position.set(-7.4, 5.8, 7.4);
   } else if (kind === "shield") {
     camera.position.set(-3.8, 2.1, 7.0);
@@ -1854,7 +1855,7 @@ function initStage(el) {
   controls.enableDamping = true;
   controls.enableZoom = false;
   controls.enablePan = false;
-  controls.autoRotate = !["hero-keycap", "shield", "pcb", "devices", "network", "lab", "server-shield", "iot-pcb", "platform"].includes(kind);
+  controls.autoRotate = !["hero-keycap", "entry-keycap", "shield", "pcb", "devices", "network", "lab", "server-shield", "iot-pcb", "platform"].includes(kind);
   controls.autoRotateSpeed = 1.1;
 
   let resizeRaf = 0;
@@ -1887,8 +1888,35 @@ function initStage(el) {
   let pressProgress = 0;
   let isPressing = false;
 
-  if (kind === "hero-keycap" && model.userData.capGroup) {
+  if ((kind === "hero-keycap" || kind === "entry-keycap") && model.userData.capGroup) {
     let downX = 0, downY = 0, downTime = 0;
+    let entered = false;
+
+    const triggerKeyPress = () => {
+      playMechanicalSwitchSound();
+      isPressing = true;
+      pressProgress = 1;
+      if (!rafId && !reducedMotion) animate();
+
+      if (kind === "entry-keycap" && !entered) {
+        entered = true;
+        const promptEl = document.getElementById("entryPrompt");
+        if (promptEl) promptEl.textContent = "INITIALIZING REDDOT // ACCESS GRANTED";
+        setTimeout(() => {
+          const gate = document.getElementById("entryGate");
+          if (gate) {
+            gate.classList.add("is-leaving");
+            document.body.classList.remove("gate-locked");
+            setTimeout(() => {
+              gate.classList.add("is-hidden");
+              isVisible = false;
+              renderer.dispose();
+            }, 460);
+          }
+        }, 280);
+      }
+    };
+
     renderer.domElement.addEventListener("pointerdown", (e) => {
       downX = e.clientX;
       downY = e.clientY;
@@ -1898,12 +1926,30 @@ function initStage(el) {
       const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
       const elapsed = performance.now() - downTime;
       if (moved < 6 && elapsed < 350) {
-        playMechanicalSwitchSound();
-        isPressing = true;
-        pressProgress = 1;
-        if (!rafId && !reducedMotion) animate();
+        triggerKeyPress();
       }
     }, { passive: true });
+
+    if (kind === "entry-keycap") {
+      const onKeyDown = (e) => {
+        if (entered) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          window.removeEventListener("keydown", onKeyDown);
+          triggerKeyPress();
+        }
+      };
+      window.addEventListener("keydown", onKeyDown);
+
+      const skipBtn = document.getElementById("entrySkipBtn");
+      if (skipBtn) {
+        skipBtn.addEventListener("click", () => {
+          if (entered) return;
+          window.removeEventListener("keydown", onKeyDown);
+          triggerKeyPress();
+        });
+      }
+    }
   }
 
   function animate() {
@@ -1914,7 +1960,7 @@ function initStage(el) {
     rafId = requestAnimationFrame(animate);
     t += 0.015;
     model.position.y = Math.sin(t) * 0.04;
-    if (["hero-keycap", "shield", "pcb", "devices", "network", "lab", "server-shield", "iot-pcb", "platform"].includes(kind)) {
+    if (["hero-keycap", "entry-keycap", "shield", "pcb", "devices", "network", "lab", "server-shield", "iot-pcb", "platform"].includes(kind)) {
       model.rotation.y = Math.sin(t * 0.65) * 0.12;
     }
     if (isPressing && model.userData.capGroup) {
