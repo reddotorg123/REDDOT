@@ -75,13 +75,13 @@ div[id] {
 }
 .brand-logo { width: 28px; height: 28px; }
 .brand-logo-img {
-  height: 52px;
+  height: 40px;
   width: auto;
   display: block;
   object-fit: contain;
 }
 .footer-logo-img {
-  height: 60px;
+  height: 48px;
 }
 .brand-name { font-weight: 800; font-size: 18px; letter-spacing: 0.04em; }
 
