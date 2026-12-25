@@ -9,15 +9,15 @@ const IS_LOW_SPEC = (
 );
 
 function makeCanvasTexture(drawFn, w = 512, h = 512) {
-  const scale = IS_LOW_SPEC ? 1 : 2;
+  const scale = 2;
   const c = document.createElement("canvas");
   c.width = w * scale;
   c.height = h * scale;
   const ctx = c.getContext("2d");
-  if (scale !== 1) ctx.scale(scale, scale);
+  ctx.scale(scale, scale);
   drawFn(ctx, w, h);
   const tex = new THREE.CanvasTexture(c);
-  tex.anisotropy = IS_LOW_SPEC ? 2 : 8;
+  tex.anisotropy = IS_LOW_SPEC ? 4 : 8;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -1814,7 +1814,7 @@ function playMechanicalSwitchSound() {
 }
 
 const MAX_ACTIVE_CONTEXTS = IS_LOW_SPEC ? 3 : 6;
-const MAX_DPR = IS_LOW_SPEC ? 1.35 : 2.25;
+const MAX_DPR = IS_LOW_SPEC ? 1.85 : 2.25;
 const activeStages = [];
 
 function evictOldestHiddenStage() {
@@ -1866,7 +1866,7 @@ function initStage(el) {
   }
 
   const renderer = new THREE.WebGLRenderer({
-    antialias: !IS_LOW_SPEC,
+    antialias: true,
     alpha: true,
     powerPreference: IS_LOW_SPEC ? "default" : "high-performance"
   });
