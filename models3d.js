@@ -1803,10 +1803,26 @@ function playMechanicalSwitchSound() {
   upOsc.stop(upTime + 0.03);
 }
 
+const MAX_ACTIVE_CONTEXTS = 6;
+const activeStages = [];
+
+function evictOldestHiddenStage() {
+  if (activeStages.length < MAX_ACTIVE_CONTEXTS) return;
+  const idx = activeStages.findIndex((s) => !s.isVisible());
+  const victimIdx = idx !== -1 ? idx : 0;
+  const victim = activeStages.splice(victimIdx, 1)[0];
+  if (victim) victim.suspend();
+}
+
 function initStage(el) {
+  if (el._stageActive) return;
   const kind = el.dataset.model;
   const builder = BUILDERS[kind];
   if (!builder) return;
+
+  evictOldestHiddenStage();
+  el._stageActive = true;
+  el.querySelectorAll("img.stage-snapshot, canvas").forEach((n) => n.remove());
 
   const w = el.clientWidth || 320;
   const h = el.clientHeight || 240;
@@ -1892,8 +1908,10 @@ function initStage(el) {
       if (!rafId) renderer.render(scene, camera);
     });
   }
+  let ro = null;
   if (typeof ResizeObserver !== "undefined") {
-    new ResizeObserver(onResize).observe(el);
+    ro = new ResizeObserver(onResize);
+    ro.observe(el);
   } else {
     window.addEventListener("resize", onResize, { passive: true });
   }
@@ -1911,11 +1929,31 @@ function initStage(el) {
     let downX = 0, downY = 0, downTime = 0;
     let entered = false;
 
+    const runPressStep = () => {
+      if (!isPressing || !model.userData.capGroup) return;
+      model.userData.capGroup.position.y = -0.22 * Math.sin(pressProgress * Math.PI);
+      pressProgress -= 0.12;
+      if (pressProgress <= 0) {
+        pressProgress = 0;
+        isPressing = false;
+        model.userData.capGroup.position.y = 0;
+      } else if (reducedMotion || !isVisible) {
+        renderer.render(scene, camera);
+        requestAnimationFrame(runPressStep);
+        return;
+      }
+      renderer.render(scene, camera);
+    };
+
     const triggerKeyPress = () => {
       try { playMechanicalSwitchSound(); } catch (_) {}
       isPressing = true;
       pressProgress = 1;
-      if (!rafId && !reducedMotion) animate();
+      if (reducedMotion || !isVisible) {
+        requestAnimationFrame(runPressStep);
+      } else if (!rafId) {
+        animate();
+      }
 
       if (kind === "entry-keycap" && !entered) {
         entered = true;
@@ -1928,8 +1966,7 @@ function initStage(el) {
             document.body.classList.remove("gate-locked");
             setTimeout(() => {
               gate.classList.add("is-hidden");
-              isVisible = false;
-              renderer.dispose();
+              disposeStage();
             }, 460);
           }
         }, 280);
@@ -1940,36 +1977,37 @@ function initStage(el) {
     const handleTap = (moved, elapsed) => {
       const nowMs = performance.now();
       if (nowMs - lastTapAt < 250) return;
-      if (moved < 18 && elapsed < 500) {
+      if (moved < 20 && elapsed < 550) {
         lastTapAt = nowMs;
         triggerKeyPress();
       }
     };
 
-    renderer.domElement.addEventListener("pointerdown", (e) => {
+    // Capture phase on container ensures OrbitControls never swallows taps on iPhone/iPad Safari
+    el.addEventListener("pointerdown", (e) => {
       downX = e.clientX;
       downY = e.clientY;
       downTime = performance.now();
-    }, { passive: true });
-    renderer.domElement.addEventListener("pointerup", (e) => {
+    }, { capture: true, passive: true });
+    el.addEventListener("pointerup", (e) => {
       const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
       const elapsed = performance.now() - downTime;
       handleTap(moved, elapsed);
-    }, { passive: true });
-    renderer.domElement.addEventListener("touchstart", (e) => {
+    }, { capture: true, passive: true });
+    el.addEventListener("touchstart", (e) => {
       if (e.touches && e.touches[0]) {
         downX = e.touches[0].clientX;
         downY = e.touches[0].clientY;
         downTime = performance.now();
       }
-    }, { passive: true });
-    renderer.domElement.addEventListener("touchend", (e) => {
+    }, { capture: true, passive: true });
+    el.addEventListener("touchend", (e) => {
       if (e.changedTouches && e.changedTouches[0]) {
         const moved = Math.hypot(e.changedTouches[0].clientX - downX, e.changedTouches[0].clientY - downY);
         const elapsed = performance.now() - downTime;
         handleTap(moved, elapsed);
       }
-    }, { passive: true });
+    }, { capture: true, passive: true });
 
     if (kind === "entry-keycap") {
       const onKeyDown = (e) => {
@@ -1993,16 +2031,57 @@ function initStage(el) {
     }
   }
 
+  let disposed = false;
+
+  function disposeStage() {
+    if (disposed) return;
+    disposed = true;
+    isVisible = false;
+    el._stageActive = false;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    if (ro) ro.disconnect();
+    io.disconnect();
+    controls.dispose();
+    renderer.dispose();
+    if (renderer.domElement.parentNode === el) {
+      el.removeChild(renderer.domElement);
+    }
+    const idx = activeStages.findIndex((s) => s.el === el);
+    if (idx !== -1) activeStages.splice(idx, 1);
+  }
+
+  function suspendStage() {
+    if (disposed) return;
+    try {
+      renderer.render(scene, camera);
+      const snap = document.createElement("img");
+      snap.className = "stage-snapshot";
+      snap.alt = "";
+      snap.src = renderer.domElement.toDataURL("image/png");
+      snap.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;";
+      el.appendChild(snap);
+    } catch (_) {}
+    disposeStage();
+    if (window._reddotLazyObserver) {
+      window._reddotLazyObserver.observe(el);
+    }
+  }
+
   function animate() {
-    if (!isVisible || document.hidden || reducedMotion) {
+    if (disposed || !isVisible || document.hidden || (reducedMotion && !isPressing)) {
       rafId = 0;
       return;
     }
     rafId = requestAnimationFrame(animate);
-    t += 0.015;
-    model.position.y = Math.sin(t) * 0.04;
-    if (["hero-keycap", "entry-keycap", "shield", "pcb", "devices", "network", "lab", "server-shield", "iot-pcb", "platform"].includes(kind)) {
-      model.rotation.y = Math.sin(t * 0.65) * 0.12;
+    if (!reducedMotion) {
+      t += 0.015;
+      model.position.y = Math.sin(t) * 0.04;
+      if (["hero-keycap", "entry-keycap", "shield", "pcb", "devices", "network", "lab", "server-shield", "iot-pcb", "platform"].includes(kind)) {
+        model.rotation.y = Math.sin(t * 0.65) * 0.12;
+      }
     }
     if (isPressing && model.userData.capGroup) {
       model.userData.capGroup.position.y = -0.22 * Math.sin(pressProgress * Math.PI);
@@ -2018,21 +2097,58 @@ function initStage(el) {
   }
 
   const io = new IntersectionObserver((entries) => {
+    if (disposed) return;
     isVisible = entries[0].isIntersecting;
-    if (isVisible && !rafId && !reducedMotion) animate();
+    if (isVisible) {
+      if (renderer.getContext().isContextLost()) {
+        disposeStage();
+        initStage(el);
+        return;
+      }
+      if (!rafId && (!reducedMotion || isPressing)) animate();
+    }
   }, { threshold: 0.05 });
   io.observe(el);
 
+  renderer.domElement.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    disposeStage();
+    if (window._reddotLazyObserver) window._reddotLazyObserver.observe(el);
+  });
+
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && isVisible && !rafId && !reducedMotion) animate();
+    if (!disposed && !document.hidden && isVisible && !rafId && !reducedMotion) animate();
+  });
+
+  activeStages.push({
+    el,
+    isVisible: () => isVisible,
+    suspend: suspendStage
   });
 }
 
-// Initialize entry & hero keycaps immediately; lazy-init below-the-fold models on scroll
+// Initialize entry & hero keycaps immediately; lazy-init/pool below-the-fold models on scroll
 // so mobile/tablet browsers never hit the ~8 simultaneous WebGL context limit
 const stageElements = Array.from(document.querySelectorAll("[data-model]"));
 const eagerKinds = new Set(["entry-keycap", "hero-keycap"]);
 const deferredStages = [];
+
+if ("IntersectionObserver" in window) {
+  window._reddotLazyObserver = new IntersectionObserver((entries, observer) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      const el = entry.target;
+      observer.unobserve(el);
+      if (!el._stageActive) {
+        try {
+          initStage(el);
+        } catch (err) {
+          console.error("3D stage init failed:", el.dataset.model, err);
+        }
+      }
+    });
+  }, { rootMargin: "450px 0px", threshold: 0.01 });
+}
 
 stageElements.forEach((el) => {
   if (eagerKinds.has(el.dataset.model)) {
@@ -2046,21 +2162,8 @@ stageElements.forEach((el) => {
   }
 });
 
-if ("IntersectionObserver" in window) {
-  const lazyStageObserver = new IntersectionObserver((entries, observer) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      const el = entry.target;
-      observer.unobserve(el);
-      try {
-        initStage(el);
-      } catch (err) {
-        console.error("3D stage init failed:", el.dataset.model, err);
-      }
-    });
-  }, { rootMargin: "450px 0px", threshold: 0.01 });
-
-  deferredStages.forEach((el) => lazyStageObserver.observe(el));
+if (window._reddotLazyObserver) {
+  deferredStages.forEach((el) => window._reddotLazyObserver.observe(el));
 } else {
   deferredStages.forEach((el) => {
     try {
