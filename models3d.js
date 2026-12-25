@@ -208,6 +208,8 @@ function buildHeroKeycap() {
   innerShadow.position.y = yBaseBot + 0.03;
   group.add(innerShadow);
 
+  const capGroup = new THREE.Group();
+
   // Keycap Body: Bottom 21.0 x 21.0 mm (2.10, R=0.30), Top 15.6 x 15.6 mm (1.56), Height 16.0 mm (1.60)
   // Hovering 3.5 mm (0.35) above baseplate top
   const yCapCenter = yBaseBot + baseH + airGap + capH / 2;
@@ -215,7 +217,7 @@ function buildHeroKeycap() {
   cap.position.y = yCapCenter;
   addOutline(cap, 1.022);
   addCleanEdges(cap, 22, 0.65);
-  group.add(cap);
+  capGroup.add(cap);
 
   // Top "reddot" label (+50% size, centered along top-left crown edge)
   const topTex = makeCanvasTexture((ctx, w, h) => {
@@ -233,7 +235,7 @@ function buildHeroKeycap() {
   topLabel.position.set(-0.16, yCapCenter + capH / 2 + 0.012, -0.32);
   topLabel.rotation.x = -Math.PI / 2;
   topLabel.rotation.z = 0;
-  group.add(topLabel);
+  capGroup.add(topLabel);
 
   // ~9.58 deg inward draft angle on all 4 sides
   const slopeAngle = Math.atan2((2.10 - 1.56) / 2, capH);
@@ -302,7 +304,7 @@ function buildHeroKeycap() {
   addCleanEdges(bar, 35, 0.45);
   screenHolder.add(bar);
 
-  group.add(screenHolder);
+  capGroup.add(screenHolder);
 
   // Left (-X) "sudo" label (matched to reddot 1.11 x 1.11 scale)
   const sudoTex = makeCanvasTexture((ctx, w, h) => {
@@ -324,7 +326,10 @@ function buildHeroKeycap() {
   sudoLabel.position.set(-0.955, yCapCenter + 0.14, -0.22);
   sudoLabel.rotation.order = "YXZ";
   sudoLabel.rotation.set(-slopeAngle, -Math.PI / 2, 0);
-  group.add(sudoLabel);
+  capGroup.add(sudoLabel);
+
+  group.add(capGroup);
+  group.userData.capGroup = capGroup;
 
   return group;
 }
@@ -1740,6 +1745,61 @@ const BUILDERS = {
   platform: buildPlatformModel
 };
 
+let sharedAudioCtx = null;
+function playMechanicalSwitchSound() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+  if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+  if (sharedAudioCtx.state === "suspended") sharedAudioCtx.resume();
+
+  const ctx = sharedAudioCtx;
+  const now = ctx.currentTime;
+
+  // 1. Tactile click transient (bandpass noise burst)
+  const clickLen = Math.floor(ctx.sampleRate * 0.014);
+  const noiseBuf = ctx.createBuffer(1, clickLen, ctx.sampleRate);
+  const data = noiseBuf.getChannelData(0);
+  for (let i = 0; i < clickLen; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (clickLen * 0.28));
+  }
+  const clickSrc = ctx.createBufferSource();
+  clickSrc.buffer = noiseBuf;
+  const bandpass = ctx.createBiquadFilter();
+  bandpass.type = "bandpass";
+  bandpass.frequency.setValueAtTime(3400, now);
+  bandpass.Q.setValueAtTime(1.8, now);
+  const clickGain = ctx.createGain();
+  clickGain.gain.setValueAtTime(0.55, now);
+  clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.014);
+  clickSrc.connect(bandpass).connect(clickGain).connect(ctx.destination);
+  clickSrc.start(now);
+
+  // 2. Bottom-out housing thock
+  const thockOsc = ctx.createOscillator();
+  thockOsc.type = "triangle";
+  thockOsc.frequency.setValueAtTime(195, now);
+  thockOsc.frequency.exponentialRampToValueAtTime(72, now + 0.045);
+  const thockGain = ctx.createGain();
+  thockGain.gain.setValueAtTime(0.42, now);
+  thockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
+  thockOsc.connect(thockGain).connect(ctx.destination);
+  thockOsc.start(now);
+  thockOsc.stop(now + 0.05);
+
+  // 3. Upstroke return clack (~85 ms later)
+  const upTime = now + 0.085;
+  const upOsc = ctx.createOscillator();
+  upOsc.type = "sine";
+  upOsc.frequency.setValueAtTime(260, upTime);
+  upOsc.frequency.exponentialRampToValueAtTime(115, upTime + 0.025);
+  const upGain = ctx.createGain();
+  upGain.gain.setValueAtTime(0.22, upTime);
+  upGain.gain.exponentialRampToValueAtTime(0.001, upTime + 0.028);
+  upOsc.connect(upGain).connect(ctx.destination);
+  upOsc.start(upTime);
+  upOsc.stop(upTime + 0.03);
+}
+
 function initStage(el) {
   const kind = el.dataset.model;
   const builder = BUILDERS[kind];
@@ -1824,6 +1884,27 @@ function initStage(el) {
   let t = 0;
   let isVisible = false;
   let rafId = 0;
+  let pressProgress = 0;
+  let isPressing = false;
+
+  if (kind === "hero-keycap" && model.userData.capGroup) {
+    let downX = 0, downY = 0, downTime = 0;
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      downX = e.clientX;
+      downY = e.clientY;
+      downTime = performance.now();
+    }, { passive: true });
+    renderer.domElement.addEventListener("pointerup", (e) => {
+      const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+      const elapsed = performance.now() - downTime;
+      if (moved < 6 && elapsed < 350) {
+        playMechanicalSwitchSound();
+        isPressing = true;
+        pressProgress = 1;
+        if (!rafId && !reducedMotion) animate();
+      }
+    }, { passive: true });
+  }
 
   function animate() {
     if (!isVisible || document.hidden || reducedMotion) {
@@ -1835,6 +1916,15 @@ function initStage(el) {
     model.position.y = Math.sin(t) * 0.04;
     if (["hero-keycap", "shield", "pcb", "devices", "network", "lab", "server-shield", "iot-pcb", "platform"].includes(kind)) {
       model.rotation.y = Math.sin(t * 0.65) * 0.12;
+    }
+    if (isPressing && model.userData.capGroup) {
+      model.userData.capGroup.position.y = -0.22 * Math.sin(pressProgress * Math.PI);
+      pressProgress -= 0.12;
+      if (pressProgress <= 0) {
+        pressProgress = 0;
+        isPressing = false;
+        model.userData.capGroup.position.y = 0;
+      }
     }
     controls.update();
     renderer.render(scene, camera);
