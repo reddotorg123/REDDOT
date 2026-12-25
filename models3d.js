@@ -3,13 +3,15 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 function makeCanvasTexture(drawFn, w = 512, h = 512) {
+  const scale = 2;
   const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
+  c.width = w * scale;
+  c.height = h * scale;
   const ctx = c.getContext("2d");
+  ctx.scale(scale, scale);
   drawFn(ctx, w, h);
   const tex = new THREE.CanvasTexture(c);
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -1810,7 +1812,9 @@ function initStage(el) {
   const h = el.clientHeight || 240;
 
   const scene = new THREE.Scene();
-  const fov = (kind === "hero-keycap" || kind === "entry-keycap" || kind === "shield" || kind === "pcb" || kind === "network" || kind === "lab" || kind === "server-shield" || kind === "iot-pcb" || kind === "platform") ? 24 : 30;
+  const fov = kind === "lab"
+    ? 28
+    : (kind === "hero-keycap" || kind === "entry-keycap" || kind === "shield" || kind === "pcb" || kind === "network" || kind === "server-shield" || kind === "iot-pcb" || kind === "platform") ? 24 : 30;
   const camera = new THREE.PerspectiveCamera(fov, w / h, 0.1, 100);
   if (kind === "hero-keycap" || kind === "entry-keycap") {
     camera.position.set(-7.4, 5.8, 7.4);
@@ -1823,7 +1827,7 @@ function initStage(el) {
   } else if (kind === "network") {
     camera.position.set(4.6, 3.4, 4.8);
   } else if (kind === "lab") {
-    camera.position.set(1.6, 3.8, 5.4);
+    camera.position.set(1.8, 4.5, 6.8);
   } else if (kind === "server-shield") {
     camera.position.set(-4.8, 3.6, 6.4);
   } else if (kind === "iot-pcb") {
@@ -1836,7 +1840,7 @@ function initStage(el) {
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setSize(w, h);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
   el.appendChild(renderer.domElement);
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0xe4e4e7, 1.65);
@@ -1855,6 +1859,9 @@ function initStage(el) {
   controls.enableDamping = true;
   controls.enableZoom = false;
   controls.enablePan = false;
+  if (kind === "lab") {
+    controls.target.set(0.05, -0.05, 0);
+  }
   controls.autoRotate = !["hero-keycap", "entry-keycap", "shield", "pcb", "devices", "network", "lab", "server-shield", "iot-pcb", "platform"].includes(kind);
   controls.autoRotateSpeed = 1.1;
 
@@ -1868,7 +1875,7 @@ function initStage(el) {
       if (!nw || !nh) return;
       camera.aspect = nw / nh;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
       renderer.setSize(nw, nh);
       if (!rafId) renderer.render(scene, camera);
     });
