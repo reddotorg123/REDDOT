@@ -11,13 +11,17 @@
   <meta property="og:url" content="https://reddot.org.in/">
   <meta property="og:type" content="website">
   <meta name="theme-color" content="#ffffff">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36' fill='none'%3E%3Cpath d='M18 3L30 9.5Q31.5 10.3 31.5 12V21.5Q31.5 23.2 30 24L18 30.5L6 24Q4.5 23.2 4.5 21.5V12Q4.5 10.3 6 9.5Z' fill='%23fff' stroke='%23111' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M5 10.5L18 17.2L31 10.5M18 17.2V30' stroke='%23111' stroke-width='1.6'/%3E%3Cpath d='M20.5 19.5L24 20.5L20.5 23.5' stroke='%23111' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cline x1='25.2' y1='22.8' x2='28.2' y2='21.2' stroke='%23111' stroke-width='1.8' stroke-linecap='round'/%3E%3Cpath d='M6.5 26.5L18 32.5L29.5 26.5' stroke='%23111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="REDDOT">
+  <link rel="icon" type="image/png" href="reddot-logo.png">
+  <link rel="apple-touch-icon" href="reddot-logo.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=17">
+  <link rel="stylesheet" href="styles.css?v=18">
   <script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.min.js"></script>
   <script type="importmap">
     {
@@ -47,15 +51,7 @@
   <header class="site-header">
     <div class="container header-inner">
       <a href="#top" class="brand" aria-label="REDDOT Home">
-        <svg class="brand-logo" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M18 3L30 9.5Q31.5 10.3 31.5 12V21.5Q31.5 23.2 30 24L18 30.5L6 24Q4.5 23.2 4.5 21.5V12Q4.5 10.3 6 9.5Z" fill="#ffffff" stroke="#111111" stroke-width="2.1" stroke-linejoin="round"/>
-          <path d="M5 10.5L18 17.2L31 10.5M18 17.2V30" stroke="#111111" stroke-width="1.5" stroke-linejoin="round"/>
-          <path d="M20.5 19.5L24 20.5L20.5 23.5" stroke="#111111" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-          <line x1="25.2" y1="22.8" x2="28.2" y2="21.2" stroke="#111111" stroke-width="1.7" stroke-linecap="round"/>
-          <path d="M6.5 26.5L18 32.5L29.5 26.5" stroke="#111111" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-          <line x1="22.5" y1="28.6" x2="25.4" y2="27.1" stroke="#111111" stroke-width="1.4" stroke-linecap="round"/>
-        </svg>
-        <span class="brand-name">REDDOT</span>
+        <img src="reddot-logo.png" alt="REDDOT" class="brand-logo-img">
       </a>
 
       <nav class="main-nav" aria-label="Primary Navigation">
@@ -582,15 +578,7 @@
     <div class="container footer-top">
       <div class="footer-brand">
         <div class="brand">
-          <svg class="brand-logo" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M18 3L30 9.5Q31.5 10.3 31.5 12V21.5Q31.5 23.2 30 24L18 30.5L6 24Q4.5 23.2 4.5 21.5V12Q4.5 10.3 6 9.5Z" fill="#ffffff" stroke="#111111" stroke-width="2.1" stroke-linejoin="round"/>
-            <path d="M5 10.5L18 17.2L31 10.5M18 17.2V30" stroke="#111111" stroke-width="1.5" stroke-linejoin="round"/>
-            <path d="M20.5 19.5L24 20.5L20.5 23.5" stroke="#111111" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-            <line x1="25.2" y1="22.8" x2="28.2" y2="21.2" stroke="#111111" stroke-width="1.7" stroke-linecap="round"/>
-            <path d="M6.5 26.5L18 32.5L29.5 26.5" stroke="#111111" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-            <line x1="22.5" y1="28.6" x2="25.4" y2="27.1" stroke="#111111" stroke-width="1.4" stroke-linecap="round"/>
-          </svg>
-          <span class="brand-name">REDDOT</span>
+          <img src="reddot-logo.png" alt="REDDOT" class="brand-logo-img footer-logo-img">
         </div>
         <p>Protecting systems from silicon to software.</p>
         <span class="mono footer-sub">Hardware Testing &amp; Cybersecurity Operations.</span>

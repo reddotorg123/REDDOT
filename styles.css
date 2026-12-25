@@ -74,6 +74,15 @@ div[id] {
   color: var(--ink);
 }
 .brand-logo { width: 28px; height: 28px; }
+.brand-logo-img {
+  height: 52px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+.footer-logo-img {
+  height: 60px;
+}
 .brand-name { font-weight: 800; font-size: 18px; letter-spacing: 0.04em; }
 
 .main-nav { display: flex; gap: 24px; }
