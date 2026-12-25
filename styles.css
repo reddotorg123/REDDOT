@@ -74,14 +74,13 @@ div[id] {
   color: var(--ink);
 }
 .brand-logo { width: 28px; height: 28px; }
-.brand-logo-img {
-  height: 40px;
+.brand-logo-svg {
+  height: 44px;
   width: auto;
   display: block;
-  object-fit: contain;
 }
-.footer-logo-img {
-  height: 48px;
+.footer-logo-svg {
+  height: 52px;
 }
 .brand-name { font-weight: 800; font-size: 18px; letter-spacing: 0.04em; }
 
