@@ -1827,7 +1827,7 @@ function initStage(el) {
   } else if (kind === "network") {
     camera.position.set(4.6, 3.4, 4.8);
   } else if (kind === "lab") {
-    camera.position.set(1.8, 4.5, 6.8);
+    camera.position.set(1.9, 4.7, 7.2);
   } else if (kind === "server-shield") {
     camera.position.set(-4.8, 3.6, 6.4);
   } else if (kind === "iot-pcb") {
@@ -1865,6 +1865,19 @@ function initStage(el) {
   controls.autoRotate = !["hero-keycap", "entry-keycap", "shield", "pcb", "devices", "network", "lab", "server-shield", "iot-pcb", "platform"].includes(kind);
   controls.autoRotateSpeed = 1.1;
 
+  const basePos = camera.position.clone();
+  const baseTarget = controls.target.clone();
+
+  function updateCameraFit(nw, nh) {
+    const aspect = nw / nh;
+    const fitScale = aspect < 1.35 ? Math.min(1.65, 1.35 / Math.max(0.55, aspect)) : 1;
+    const dir = basePos.clone().sub(baseTarget);
+    camera.position.copy(baseTarget).addScaledVector(dir, fitScale);
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+  }
+  updateCameraFit(w, h);
+
   let resizeRaf = 0;
   function onResize() {
     if (resizeRaf) return;
@@ -1873,8 +1886,7 @@ function initStage(el) {
       const nw = el.clientWidth;
       const nh = el.clientHeight;
       if (!nw || !nh) return;
-      camera.aspect = nw / nh;
-      camera.updateProjectionMatrix();
+      updateCameraFit(nw, nh);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
       renderer.setSize(nw, nh);
       if (!rafId) renderer.render(scene, camera);
