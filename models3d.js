@@ -1851,29 +1851,11 @@ function initStage(el) {
   });
 }
 
-// Lazy-initialize 3D WebGL stages only as they approach the viewport
-const stageElements = document.querySelectorAll("[data-model]");
-if ("IntersectionObserver" in window) {
-  const lazyStageObserver = new IntersectionObserver((entries, observer) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      const el = entry.target;
-      observer.unobserve(el);
-      try {
-        initStage(el);
-      } catch (err) {
-        console.error("3D stage init failed:", el.dataset.model, err);
-      }
-    });
-  }, { rootMargin: "350px 0px", threshold: 0.01 });
-
-  stageElements.forEach((el) => lazyStageObserver.observe(el));
-} else {
-  stageElements.forEach((el) => {
-    try {
-      initStage(el);
-    } catch (err) {
-      console.error("3D stage init failed:", el.dataset.model, err);
-    }
-  });
-}
+// Initialize all 3D stages immediately (animation loop remains visibility-gated)
+document.querySelectorAll("[data-model]").forEach((el) => {
+  try {
+    initStage(el);
+  } catch (err) {
+    console.error("3D stage init failed:", el.dataset.model, err);
+  }
+});
