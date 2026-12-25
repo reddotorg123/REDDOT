@@ -16,6 +16,9 @@ html {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+@media (min-width: 981px) {
+  html { zoom: 1.25; }
+}
 main > section:not(.hero-section) {
   content-visibility: auto;
   contain-intrinsic-size: auto 600px;
